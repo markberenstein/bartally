@@ -1,0 +1,7 @@
+{
+  "name": "bartally",
+  "private": true,
+  "scripts": {
+    "start": "bun server.ts"
+  }
+}

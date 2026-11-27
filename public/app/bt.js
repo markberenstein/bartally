@@ -1,0 +1,16 @@
+;(function(){
+if(window.__bt)return;window.__bt=1;
+try{const of=window.fetch;window.fetch=function(u,o){const p=of.apply(this,arguments);try{if(String(u&&u.url||u).indexOf("api/")>=0)p.then(function(r){if(r.status===401)location.href="/"}).catch(function(){})}catch(e){}return p}}catch(e){}
+const q=(s,e)=>(e||document).querySelector(s);
+function addLiquor(){const t=cur(),types=t.types.map(x=>x.name),vs=t.vendors||[];
+const m=modal('<h2>Add liquor</h2><label class="lab2">Name</label><input id="alN" class="cellsel" type="text" placeholder="Tito\'s Handmade Vodka" style="width:100%"><label class="lab2">Type</label><select id="alT" class="cellsel">'+types.map(x=>'<option>'+esc(x)+'</option>').join("")+'</select><label class="lab2">Vendor</label><select id="alV" class="cellsel"><option value="">None</option>'+vs.map(v=>'<option value="'+esc(v.code)+'">'+esc(v.name)+'</option>').join("")+'</select><p class="muted" id="alM"></p><div class="row"><button class="btn primary" id="alGo">Add</button><button class="btn" id="alNo">Cancel</button></div>');
+const N=q("#alN",m),T=q("#alT",m);
+N.onchange=async function(){const nm=N.value.trim();if(!nm)return;try{const r=await fetch("/api/ai/classify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({items:[{name:nm}]})}),j=await r.json(),x=(j.items||[])[0];if(x&&types.indexOf(x.type)>=0){T.value=x.type;q("#alM",m).textContent="Type set to "+x.type+". Change it if that is wrong."}}catch(e){}};
+q("#alNo",m).onclick=closeModal;
+q("#alGo",m).onclick=function(){const nm=N.value.trim();if(!nm){q("#alM",m).textContent="Enter a name.";return}if(t.products.some(p=>p.name.toLowerCase()===nm.toLowerCase())){q("#alM",m).textContent="That product is already in your list.";return}
+const id="p"+t.nextId++,ty=T.value;t.products.push({id,type:ty,name:nm,vendor:q("#alV",m).value,cost:null,retail:null,par:null,isNew:!0});
+if(t.order&&t.order.length){let k=-1;t.order.forEach((v,j)=>{const z=t.products.find(y=>y.id===v);z&&z.type===ty&&(k=j)});k<0?t.order.push(id):t.order.splice(k+1,0,id)}
+save();closeModal();render();toast(nm+" added. Fill in its cost and par on the Setup tab.")}}
+if(typeof renderPrint==="function"){const o=renderPrint;renderPrint=function(){const r=o.apply(this,arguments);try{const h=q(".sheethead .row");if(h&&!q("#btAdd")){const b=document.createElement("button");b.className="btn";b.id="btAdd";b.textContent="Add liquor";b.onclick=addLiquor;h.appendChild(b)}}catch(e){}return r}}
+if(typeof renderSetup==="function"){const o=renderSetup;renderSetup=function(){const r=o.apply(this,arguments);try{const n=q("#main");if(n&&!q("#btBox")){const d=document.createElement("section");d.className="panel";d.id="btBox";d.innerHTML='<h3 style="margin:0 0 6px">Add products fast</h3><p class="muted" style="margin:0 0 8px">Take a photo of your distributor order notes or invoices, or upload them as Excel or CSV. The products, vendors and your wholesale prices load straight in.</p><div class="row"><a class="btn primary" href="/?add=1">Import order notes</a><a class="btn" href="/?add=1">Photo of shelves</a><a class="btn" href="/?add=1">Common brands</a><a class="btn" href="/?settings=1">Bar logo, name, sign out</a></div>';n.insertBefore(d,n.firstChild)}}catch(e){}return r}}
+})();
