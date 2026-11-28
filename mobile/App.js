@@ -7,7 +7,7 @@ import * as Haptics from "expo-haptics";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 
 // The address the app opens. It must be the permanent BarTally address before the store build.
-const HOME = "https://bartally-app-production.up.railway.app/";
+const HOME = "https://bartally.nearune.ai/";
 const HOST = new URL(HOME).host;
 
 export default function App() {
