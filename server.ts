@@ -41,11 +41,11 @@ async function barOf(uid: number) {
   const loc = typeof r[0].locations === "string" ? JSON.parse(r[0].locations) : r[0].locations;
   return { ...r[0], locations: Array.isArray(loc) ? loc : [] };
 }
-async function sendLink(email: string, link: string) {
+async function sendLink(email: string, link: string, code = "") {
   if (!RESEND) { console.log("[DEV] sign-in link for " + email + ": " + link); return DEV ? link : null; }
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST", headers: { Authorization: "Bearer " + RESEND, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: FROM, to: [email], subject: "Your BarTally sign-in link", text: "Tap to sign in to BarTally:\n\n" + link + "\n\nThis link works once and expires in 15 minutes. If you didn't ask for it, ignore this email." }),
+    body: JSON.stringify({ from: FROM, to: [email], subject: "Your BarTally sign-in link", text: (code ? "Your BarTally sign-in code: " + code + "\n\nEnter it in the app, or tap the link below if you are on a computer.\n\n" : "Tap to sign in to BarTally:\n\n") + link + "\n\nThe code and link work once and expire in 15 minutes. If you didn't ask for them, ignore this email." }),
   });
   if (!r.ok) throw new Error("Email service refused the message");
   return null;
@@ -84,6 +84,7 @@ async function classify(items: any[]) {
 
 const page = Bun.file(import.meta.dir + "/public/index.html");
 
+const codeFails = new Map<string, number[]>();
 const SUPPORT = Bun.env.SUPPORT_EMAIL || "support@bartally.nearune.ai";
 const REVIEW_EMAIL = (Bun.env.REVIEW_EMAIL || "").toLowerCase(), REVIEW_CODE = Bun.env.REVIEW_CODE || "";
 const legalPage = (title: string, body: string) => new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} - BarTally</title><style>body{font:16px/1.55 system-ui,sans-serif;max-width:720px;margin:0 auto;padding:24px 18px;color:#1c2733}h1{color:#1F3864}h2{color:#1F3864;margin-top:26px}a{color:#1B7F79}</style></head><body><h1>${title}</h1>${body}<p style="margin-top:30px;color:#5B6B7F;font-size:14px">BarTally is operated by JHB Enterprises LLC, San Mateo, California. Questions: <a href="mailto:${SUPPORT}">${SUPPORT}</a></p></body></html>`, { headers: { "Content-Type": "text/html; charset=utf-8" } });
@@ -156,8 +157,10 @@ Bun.serve({
         if (n[0].c >= 5) return J({ error: "Too many requests. Try again in an hour." }, 429);
         const t = rnd();
         await db`insert into logins(hash,email,expires) values (${sha(t)}, ${email}, now()+interval '15 minutes')`;
-        const dev = await sendLink(email, APP_URL + "/auth/verify?token=" + t);
-        return J({ ok: true, ...(dev ? { devLink: dev } : {}) });
+        const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+        await db`insert into logins(hash,email,expires) values (${sha("code:" + email + ":" + code)}, ${email}, now()+interval '15 minutes')`;
+        const dev = await sendLink(email, APP_URL + "/auth/verify?token=" + t, code);
+        return J({ ok: true, ...(dev ? { devLink: dev, devCode: code } : {}) });
       }
       if (p === "/auth/verify") {
         const t = u.searchParams.get("token") || "";
@@ -192,6 +195,18 @@ Bun.serve({
         await db`insert into sessions(hash,user_id,expires) values (${sha(s)}, ${uid}, now()+interval '7 days')`;
         const sec = APP_URL.startsWith("https") ? "; Secure" : "";
         return J({ ok: true }, 200, { "Set-Cookie": `bt=${s}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${sec}` });
+      }
+      if (p === "/api/auth/code" && req.method === "POST") {
+        const b = await req.json(), email = clip(b.email, 254).toLowerCase(), code = String(b.code || "").replace(/\D/g, "");
+        const f = (codeFails.get(email) || []).filter((t) => Date.now() - t < 15 * 60 * 1000);
+        if (f.length >= 6) return J({ error: "Too many wrong codes. Request a new one in 15 minutes." }, 429);
+        const r = await db`update logins set used=true where hash=${sha("code:" + email + ":" + code)} and used=false and expires>now() returning email`;
+        if (!r.length) { f.push(Date.now()); codeFails.set(email, f); return J({ error: "That code is not right or has expired." }, 401); }
+        await db`insert into users(email) values (${email}) on conflict do nothing`;
+        const uid = (await db`select id from users where email=${email}`)[0].id, s2 = rnd();
+        await db`insert into sessions(hash,user_id,expires) values (${sha(s2)}, ${uid}, now()+interval '60 days')`;
+        const sec = APP_URL.startsWith("https") ? "; Secure" : "";
+        return J({ ok: true }, 200, { "Set-Cookie": `bt=${s2}; Path=/; HttpOnly; SameSite=Lax; Max-Age=5184000${sec}` });
       }
       if (p === "/api/auth/logout" && req.method === "POST") {
         const t = cookie(req, "bt"); if (t) await db`delete from sessions where hash=${sha(t)}`;
