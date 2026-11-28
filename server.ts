@@ -9,6 +9,7 @@ const DEV = Bun.env.DEV === "1";
 const db = new SQL(Bun.env.DATABASE_URL!);
 
 await db`create table if not exists users(id serial primary key, email text unique not null, created timestamptz not null default now())`;
+await db`alter table users add column if not exists ai_ok timestamptz`;
 await db`create table if not exists logins(hash text primary key, email text not null, expires timestamptz not null, used boolean not null default false, created timestamptz not null default now())`;
 await db`create table if not exists sessions(hash text primary key, user_id int not null references users(id), expires timestamptz not null)`;
 await db`create table if not exists bars(id serial primary key, name text not null, logo text, locations jsonb not null default '[]', created timestamptz not null default now())`;
@@ -32,7 +33,7 @@ const clip = (v: any, n: number) => String(v == null ? "" : v).trim().slice(0, n
 async function me(req: Request) {
   const t = cookie(req, "bt");
   if (!t) return null;
-  const r = await db`select u.id, u.email from sessions s join users u on u.id=s.user_id where s.hash=${sha(t)} and s.expires>now()`;
+  const r = await db`select u.id, u.email, u.ai_ok from sessions s join users u on u.id=s.user_id where s.hash=${sha(t)} and s.expires>now()`;
   return r[0] || null;
 }
 async function barOf(uid: number) {
@@ -67,12 +68,12 @@ async function claude(content: any[]) {
   return JSON.parse(t.slice(a, z + 1));
 }
 const fixType = (t: any) => (TYPES[String(t)] ? String(t) : "Other");
-async function classify(items: any[]) {
+async function classify(items: any[], useAI = true) {
   const out = items.map((x) => ({ ...cleanProd(x), confidence: "high" as string, note: "" }));
   const todo = out.filter((x) => !(x.type && TYPES[x.type]) ).map((x) => x);
   for (const x of out) { const k = kwType(x.name); if (k) { x.type = k; } }
   const unknown = out.filter((x) => !(x.type && TYPES[x.type]));
-  if (unknown.length && KEY) {
+  if (unknown.length && KEY && useAI) {
     try {
       const r = await claude([{ type: "text", text: `Classify these bar products. Allowed types: ${TYPE_LIST}, Other. Return only JSON {"items":[{"i":number,"type":string,"confidence":"high|medium|low"}]}.\n` + unknown.map((x, i) => `${i} | ${x.name}`).join("\n") }]);
       (r.items || []).forEach((q: any) => { const x = unknown[q.i]; if (x) { x.type = fixType(q.type); x.confidence = q.confidence || "medium"; } });
@@ -88,9 +89,10 @@ const codeFails = new Map<string, number[]>();
 const SUPPORT = Bun.env.SUPPORT_EMAIL || "support@bartally.nearune.ai";
 const REVIEW_EMAIL = (Bun.env.REVIEW_EMAIL || "").toLowerCase(), REVIEW_CODE = Bun.env.REVIEW_CODE || "";
 const legalPage = (title: string, body: string) => new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} - BarTally</title><style>body{font:16px/1.55 system-ui,sans-serif;max-width:720px;margin:0 auto;padding:24px 18px;color:#1c2733}h1{color:#1F3864}h2{color:#1F3864;margin-top:26px}a{color:#1B7F79}</style></head><body><h1>${title}</h1>${body}<p style="margin-top:30px;color:#5B6B7F;font-size:14px">BarTally is operated by JHB Enterprises LLC, San Mateo, California. Questions: <a href="mailto:${SUPPORT}">${SUPPORT}</a></p></body></html>`, { headers: { "Content-Type": "text/html; charset=utf-8" } });
-const PRIVACY = `<p>Last updated November 27, 2026.</p><h2>What we collect</h2><p>Your email address (to sign you in), your bar's name, logo and counting places, the products, vendors, prices and counts you enter, and the photos or files you choose to upload for scanning or import.</p><h2>How we use it</h2><p>To run the app for your bar: sign-in, saving and syncing your inventory, and reading photos or files you upload. Photos and files you scan are sent to our AI provider (Anthropic) to read the text and products, and are not kept by us after the result is returned.</p><h2>Who sees it</h2><p>Only you and people you invite to your bar. We do not sell your data and we do not show ads. Service providers that help us run BarTally (hosting, email delivery, AI reading) process data only to provide the service.</p><h2>Keeping and deleting your data</h2><p>You can delete your account and all of your bar's data at any time inside the app (Setup, then Delete my account). Deleting is permanent. You can also email us to ask for deletion.</p><h2>Security</h2><p>Sign-in uses one-time emailed links. Data is sent over an encrypted connection.</p><h2>Children</h2><p>BarTally is for business use by adults and is not directed to children.</p><h2>Changes</h2><p>If this policy changes, the date above changes.</p>`;
+const AI_NEED = "AI reading is off. Allow it when BarTally asks, or turn it on in Setup.";
+const PRIVACY = `<p>Last updated November 27, 2026.</p><h2>What we collect</h2><p>Your email address (to sign you in), your bar's name, logo and counting places, the products, vendors, prices and counts you enter, and the photos or files you choose to upload for scanning or import.</p><h2>How we use it</h2><p>To run the app for your bar: sign-in, saving and syncing your inventory, and reading photos or files you upload.</p><h2>AI reading and your permission</h2><p>Some features use artificial intelligence from a third party, Anthropic PBC (the maker of Claude). Before anything is sent to Anthropic, the app asks for your permission. If you allow it, BarTally sends Anthropic only what the feature needs: the photo you choose (order notes, an invoice, a POS sales report or a picture of your shelves), the words of a voice count or a question you type, and your bar's product names and inventory numbers so the answer matches your list. Anthropic returns the products, quantities, prices or answer, which you review before saving. BarTally does not keep the photo after the result comes back. Under its commercial terms, Anthropic does not use this data to train its AI models, and it protects the data at least as well as this policy does. You can turn AI reading off at any time in Setup; the rest of the app keeps working, and you can enter everything by hand.</p><h2>Who sees it</h2><p>Only you and people you invite to your bar. We do not sell your data and we do not show ads. Service providers that help us run BarTally process data only to provide the service and are required to protect it: Railway (hosting and database), Resend (sign-in emails) and Anthropic (AI reading, only with your permission).</p><h2>Keeping and deleting your data</h2><p>You can delete your account and all of your bar's data at any time inside the app (Setup, then Delete my account). Deleting is permanent. You can also email us to ask for deletion.</p><h2>Security</h2><p>Sign-in uses one-time emailed links. Data is sent over an encrypted connection.</p><h2>Children</h2><p>BarTally is for business use by adults and is not directed to children.</p><h2>Changes</h2><p>If this policy changes, the date above changes.</p>`;
 const TERMS = `<p>Last updated November 27, 2026.</p><h2>Using BarTally</h2><p>BarTally helps bars count and track inventory. You are responsible for the accuracy of the numbers you enter and for your own business decisions. Counts, loss figures and AI suggestions are estimates and are not accounting, tax or legal advice.</p><h2>Your account</h2><p>Keep your email account secure; anyone who can open your sign-in email can open your bar. You may delete your account at any time.</p><h2>AI features</h2><p>Photo reading can make mistakes. Review everything before you save it.</p><h2>Subscriptions</h2><p>Paid plans, trials and prices are shown and managed on our website, not inside the mobile app. You can cancel on the website at any time.</p><h2>Availability</h2><p>We work to keep BarTally running but cannot promise it will always be available. Back up your data using the Backup tab.</p><h2>Limits</h2><p>To the extent the law allows, BarTally is provided as is, and our liability is limited to the amount you paid in the prior 12 months.</p>`;
-const SUPPORTPG = `<p>Need help? Email <a href="mailto:${SUPPORT}">${SUPPORT}</a> and tell us your bar's name and what you were doing.</p><h2>Common questions</h2><p><b>I did not get the sign-in email.</b> Check spam. Links expire in 15 minutes; request a new one.</p><p><b>How do I add products fast?</b> In the app, open Setup and choose Import order notes (photo or Excel/CSV).</p><p><b>How do I delete my account?</b> Setup, then Bar logo, name, sign out, then Delete my account.</p>`;
+const SUPPORTPG = `<p>Need help? Email <a href="mailto:${SUPPORT}">${SUPPORT}</a> and tell us your bar's name and what you were doing.</p><h2>Common questions</h2><p><b>I did not get the sign-in email.</b> Check spam. Links expire in 15 minutes; request a new one.</p><p><b>How do I add products fast?</b> In the app, open Setup and choose Import order notes (photo or Excel/CSV).</p><p><b>How do I turn AI reading on or off?</b> Setup, then Bar logo, name, sign out, then AI reading.</p><p><b>How do I delete my account?</b> Setup, then Bar logo, name, sign out, then Delete my account.</p>`;
 const PUB = import.meta.dir + "/public/app/";
 const MIME: Record<string, string> = { js: "text/javascript", css: "text/css", svg: "image/svg+xml", html: "text/html" };
 const AIDAILY = Number(Bun.env.AI_DAILY_CAP || 150);
@@ -174,6 +176,7 @@ Bun.serve({
         return new Response(null, { status: 302, headers: { Location: "/", "Set-Cookie": `bt=${s}; Path=/; HttpOnly; SameSite=Lax; Max-Age=5184000${sec}` } });
       }
 
+      if (p === "/consent.js") return serveFile("consent.js");
       if (p === "/privacy") return legalPage("Privacy Policy", PRIVACY);
       if (p === "/terms") return legalPage("Terms of Use", TERMS);
       if (p === "/support") return legalPage("Support", SUPPORTPG);
@@ -216,7 +219,7 @@ Bun.serve({
       if (p === "/app") return Response.redirect(APP_URL + "/app/", 302);
       if (p.startsWith("/app/")) {
         const rest = p.slice(5);
-        if (["app.js", "style.css", "sw.js", "icon.svg", "pos.js", "sync.js", "bt.js"].includes(rest)) return serveFile(rest);
+        if (["app.js", "style.css", "sw.js", "icon.svg", "pos.js", "sync.js", "bt.js", "consent.js"].includes(rest)) return serveFile(rest);
         const user = await me(req);
         if (!user) return rest === "" ? Response.redirect(APP_URL + "/", 302) : J({ error: "Sign in required" }, 401);
         const bar = await barOf(user.id);
@@ -237,11 +240,15 @@ Bun.serve({
           for (const id of ids) await db`update products set taken=true where id=${id} and bar_id=${bar.id}`;
           return J({ ok: true });
         }
-        try {
-          if (rest === "api/count" && req.method === "POST") return J(await aiCount(bar, await req.json()));
-          if (rest === "api/invoice" && req.method === "POST") return J(await aiInvoice(bar, await req.json()));
-          if (rest === "api/pos" && req.method === "POST") return J(await aiPos(bar, await req.json()));
-        } catch (e: any) { return J({ error: e.message || "Could not read that." }, 500); }
+        if (["api/count", "api/invoice", "api/pos"].includes(rest) && req.method === "POST") {
+          const b = await req.json();
+          if (!user.ai_ok && !(rest === "api/pos" && b.kind === "boot")) return J({ error: AI_NEED, needAiConsent: true }, 403);
+          try {
+            if (rest === "api/count") return J(await aiCount(bar, b));
+            if (rest === "api/invoice") return J(await aiInvoice(bar, b));
+            return J(await aiPos(bar, b));
+          } catch (e: any) { return J({ error: e.message || "Could not read that." }, 500); }
+        }
         if (rest.startsWith("api/shared/") && ["GET", "POST"].includes(req.method)) {
           const parse = (d: any) => (typeof d === "string" ? JSON.parse(d) : d);
           const getRow = () => db`select ver, data from shared where bar_id=${bar.id}`;
@@ -272,7 +279,14 @@ Bun.serve({
       const user = await me(req);
       if (!user) return J({ error: "Sign in required" }, 401);
 
-
+      if (p === "/api/ai/consent") {
+        if (req.method === "POST") {
+          const allow = (await req.json()).allow === true;
+          await db`update users set ai_ok=${allow ? new Date() : null} where id=${user.id}`;
+          return J({ ok: allow });
+        }
+        return J({ ok: !!user.ai_ok });
+      }
       if (p === "/api/account/delete" && req.method === "POST") {
         if ((await req.json()).confirm !== "DELETE") return J({ error: "Type DELETE to confirm." }, 400);
         const bars = await db`select b.id from members m join bars b on b.id=m.bar_id where m.user_id=${user.id} and m.role='owner'`;
@@ -341,10 +355,11 @@ Bun.serve({
       }
       if (p === "/api/ai/classify" && req.method === "POST") {
         const b = await req.json(); const items = (Array.isArray(b.items) ? b.items : []).slice(0, 500);
-        return J({ items: await classify(items) });
+        return J({ items: await classify(items, !!user.ai_ok) });
       }
       if (p === "/api/ai/scan" && req.method === "POST") {
         const b = await req.json(), mm = /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/.exec(b.image || "");
+        if (!user.ai_ok) return J({ error: AI_NEED, needAiConsent: true }, 403);
         if (!mm) return J({ error: "That photo could not be read." }, 400);
         const what = b.kind === "shelf" ? "a photo of bottles or kegs on a bar shelf. List each distinct product you can identify by its label" : "a photo of order notes, an invoice or a price list from a liquor distributor. List every product line. Capture the vendor or distributor name and the wholesale price per bottle, case or keg exactly as shown";
         try {

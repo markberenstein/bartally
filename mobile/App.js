@@ -4,11 +4,18 @@ import { StatusBar } from "expo-status-bar";
 import { WebView } from "react-native-webview";
 import * as Network from "expo-network";
 import * as Haptics from "expo-haptics";
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 
+// The address the app opens. It must be the permanent BarTally address before the store build.
 const HOME = "https://bartally-app-production.up.railway.app/";
 const HOST = new URL(HOME).host;
 
 export default function App() {
+  return <SafeAreaProvider><Shell /></SafeAreaProvider>;
+}
+
+function Shell() {
+  const inset = useSafeAreaInsets();
   const web = useRef(null);
   const [online, setOnline] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -32,7 +39,7 @@ export default function App() {
 
   if (!online || failed) {
     return (
-      <View style={s.center}>
+      <View style={[s.center, { paddingTop: inset.top, paddingBottom: inset.bottom }]}>
         <StatusBar style="light" />
         <Text style={s.h}>You are offline</Text>
         <Text style={s.p}>BarTally needs an internet connection to open your bar. Check your connection and try again.</Text>
@@ -42,9 +49,8 @@ export default function App() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#1F3864" }}>
+    <View style={{ flex: 1, backgroundColor: "#1F3864", paddingTop: inset.top, paddingBottom: inset.bottom, paddingLeft: inset.left, paddingRight: inset.right }}>
       <StatusBar style="light" />
-      <View style={{ height: Platform.OS === "ios" ? 50 : 28, backgroundColor: "#1F3864" }} />
       <WebView
         ref={web}
         source={{ uri: HOME }}
