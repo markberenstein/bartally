@@ -6,5 +6,5 @@ Justin's apps are the leader. To refresh BarTally after a change:
 3. Rebuild public/app/sync.js = tools/sync2_head.js + RPTJS.js + patched APPJS (see rebuild script output /tmp/apjs_patched.js).
 4. Test locally, commit, push. Railway redeploys.
 
-Note: Justin's master app appends a "no Undo/Redo buttons" style to /sync.js (NOUNDO in the inventory-master function).
-BarTally has the same rule in public/app/sync.js (the /*noundo*/ block). Keep it when rebuilding sync.js from Justin's APPJS.
+Note: Justin's master app appends NOUNDO to /sync.js (inventory-master function): hides the header Undo/Redo buttons and adds Undo/Redo to the Print Sheet keypad.
+BarTally has the same code in public/app/sync.js (the /*noundo*/ and /*padundo*/ blocks). Keep it when rebuilding sync.js from Justin's APPJS.
