@@ -83,6 +83,13 @@ async function classify(items: any[]) {
 }
 
 const page = Bun.file(import.meta.dir + "/public/index.html");
+
+const SUPPORT = Bun.env.SUPPORT_EMAIL || "support@bartally.nearune.ai";
+const REVIEW_EMAIL = (Bun.env.REVIEW_EMAIL || "").toLowerCase(), REVIEW_CODE = Bun.env.REVIEW_CODE || "";
+const legalPage = (title: string, body: string) => new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} - BarTally</title><style>body{font:16px/1.55 system-ui,sans-serif;max-width:720px;margin:0 auto;padding:24px 18px;color:#1c2733}h1{color:#1F3864}h2{color:#1F3864;margin-top:26px}a{color:#1B7F79}</style></head><body><h1>${title}</h1>${body}<p style="margin-top:30px;color:#5B6B7F;font-size:14px">BarTally is operated by JHB Enterprises LLC, San Mateo, California. Questions: <a href="mailto:${SUPPORT}">${SUPPORT}</a></p></body></html>`, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+const PRIVACY = `<p>Last updated November 27, 2026.</p><h2>What we collect</h2><p>Your email address (to sign you in), your bar's name, logo and counting places, the products, vendors, prices and counts you enter, and the photos or files you choose to upload for scanning or import.</p><h2>How we use it</h2><p>To run the app for your bar: sign-in, saving and syncing your inventory, and reading photos or files you upload. Photos and files you scan are sent to our AI provider (Anthropic) to read the text and products, and are not kept by us after the result is returned.</p><h2>Who sees it</h2><p>Only you and people you invite to your bar. We do not sell your data and we do not show ads. Service providers that help us run BarTally (hosting, email delivery, AI reading) process data only to provide the service.</p><h2>Keeping and deleting your data</h2><p>You can delete your account and all of your bar's data at any time inside the app (Setup, then Delete my account). Deleting is permanent. You can also email us to ask for deletion.</p><h2>Security</h2><p>Sign-in uses one-time emailed links. Data is sent over an encrypted connection.</p><h2>Children</h2><p>BarTally is for business use by adults and is not directed to children.</p><h2>Changes</h2><p>If this policy changes, the date above changes.</p>`;
+const TERMS = `<p>Last updated November 27, 2026.</p><h2>Using BarTally</h2><p>BarTally helps bars count and track inventory. You are responsible for the accuracy of the numbers you enter and for your own business decisions. Counts, loss figures and AI suggestions are estimates and are not accounting, tax or legal advice.</p><h2>Your account</h2><p>Keep your email account secure; anyone who can open your sign-in email can open your bar. You may delete your account at any time.</p><h2>AI features</h2><p>Photo reading can make mistakes. Review everything before you save it.</p><h2>Subscriptions</h2><p>Paid plans, trials and prices are shown and managed on our website, not inside the mobile app. You can cancel on the website at any time.</p><h2>Availability</h2><p>We work to keep BarTally running but cannot promise it will always be available. Back up your data using the Backup tab.</p><h2>Limits</h2><p>To the extent the law allows, BarTally is provided as is, and our liability is limited to the amount you paid in the prior 12 months.</p>`;
+const SUPPORTPG = `<p>Need help? Email <a href="mailto:${SUPPORT}">${SUPPORT}</a> and tell us your bar's name and what you were doing.</p><h2>Common questions</h2><p><b>I did not get the sign-in email.</b> Check spam. Links expire in 15 minutes; request a new one.</p><p><b>How do I add products fast?</b> In the app, open Setup and choose Import order notes (photo or Excel/CSV).</p><p><b>How do I delete my account?</b> Setup, then Bar logo, name, sign out, then Delete my account.</p>`;
 const PUB = import.meta.dir + "/public/app/";
 const MIME: Record<string, string> = { js: "text/javascript", css: "text/css", svg: "image/svg+xml", html: "text/html" };
 const AIDAILY = Number(Bun.env.AI_DAILY_CAP || 150);
@@ -163,6 +170,29 @@ Bun.serve({
         const sec = APP_URL.startsWith("https") ? "; Secure" : "";
         return new Response(null, { status: 302, headers: { Location: "/", "Set-Cookie": `bt=${s}; Path=/; HttpOnly; SameSite=Lax; Max-Age=5184000${sec}` } });
       }
+
+      if (p === "/privacy") return legalPage("Privacy Policy", PRIVACY);
+      if (p === "/terms") return legalPage("Terms of Use", TERMS);
+      if (p === "/support") return legalPage("Support", SUPPORTPG);
+      if (p === "/api/auth/review" && req.method === "POST") {
+        if (!REVIEW_EMAIL || !REVIEW_CODE) return J({ error: "Not available." }, 404);
+        const b = await req.json(), e = clip(b.email, 254).toLowerCase(), c = String(b.code || "");
+        const n = await db`select count(*)::int c from logins where email=${"review:" + REVIEW_EMAIL} and created>now()-interval '1 hour'`;
+        if (n[0].c >= 30) return J({ error: "Too many tries." }, 429);
+        await db`insert into logins(hash,email,expires,used) values (${sha(rnd())}, ${"review:" + REVIEW_EMAIL}, now(), true)`;
+        if (e !== REVIEW_EMAIL || c !== REVIEW_CODE) return J({ error: "That email or code is not right." }, 401);
+        await db`insert into users(email) values (${e}) on conflict do nothing`;
+        const uid = (await db`select id from users where email=${e}`)[0].id;
+        if (!(await barOf(uid))) {
+          const bar = (await db`insert into bars(name,locations) values ('Demo Tavern', ${JSON.stringify(["Front bar", "Back bar", "Storage"])}::jsonb) returning id`)[0];
+          await db`insert into members(bar_id,user_id,role) values (${bar.id}, ${uid}, 'owner')`;
+          for (const [name, type, vendor, cost] of [["Tito's Handmade Vodka", "Vodka", "Demo Distributing", 14.5], ["Jameson Irish Whiskey", "Whiskey", "Demo Distributing", 19], ["Bud Light", "Bottle Beer", "Demo Beer Co", 1.1], ["Cabernet Sauvignon", "Wine - Red", "Demo Wine", 9]] as any[]) await db`insert into products(bar_id,type,name,vendor,cost) values (${bar.id}, ${type}, ${name}, ${vendor}, ${cost})`;
+        }
+        const s = rnd();
+        await db`insert into sessions(hash,user_id,expires) values (${sha(s)}, ${uid}, now()+interval '7 days')`;
+        const sec = APP_URL.startsWith("https") ? "; Secure" : "";
+        return J({ ok: true }, 200, { "Set-Cookie": `bt=${s}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${sec}` });
+      }
       if (p === "/api/auth/logout" && req.method === "POST") {
         const t = cookie(req, "bt"); if (t) await db`delete from sessions where hash=${sha(t)}`;
         return J({ ok: true }, 200, { "Set-Cookie": "bt=; Path=/; Max-Age=0" });
@@ -227,6 +257,17 @@ Bun.serve({
       const user = await me(req);
       if (!user) return J({ error: "Sign in required" }, 401);
 
+
+      if (p === "/api/account/delete" && req.method === "POST") {
+        if ((await req.json()).confirm !== "DELETE") return J({ error: "Type DELETE to confirm." }, 400);
+        const bars = await db`select b.id from members m join bars b on b.id=m.bar_id where m.user_id=${user.id} and m.role='owner'`;
+        for (const b of bars) { await db`delete from backups where bar_id=${b.id}`; await db`delete from aiuse where bar_id=${b.id}`; await db`delete from bars where id=${b.id}`; }
+        await db`delete from members where user_id=${user.id}`;
+        await db`delete from sessions where user_id=${user.id}`;
+        await db`delete from logins where email=${user.email}`;
+        await db`delete from users where id=${user.id}`;
+        return J({ ok: true }, 200, { "Set-Cookie": "bt=; Path=/; Max-Age=0" });
+      }
       if (p === "/api/state") {
         const bar = await barOf(user.id);
         const products = bar ? await db`select id, type, name, vendor, cost, retail, par from products where bar_id=${bar.id} order by type, name` : [];
