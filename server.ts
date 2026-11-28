@@ -87,6 +87,19 @@ const page = Bun.file(import.meta.dir + "/public/index.html");
 
 const codeFails = new Map<string, number[]>();
 const SUPPORT = Bun.env.SUPPORT_EMAIL || "support@bartally.nearune.ai";
+async function reviewLogin(e: string) {
+  await db`insert into users(email) values (${e}) on conflict do nothing`;
+  const uid = (await db`select id from users where email=${e}`)[0].id;
+  if (!(await barOf(uid))) {
+    const bar = (await db`insert into bars(name,locations) values ('Demo Tavern', ${JSON.stringify(["Front bar", "Back bar", "Storage"])}::jsonb) returning id`)[0];
+    await db`insert into members(bar_id,user_id,role) values (${bar.id}, ${uid}, 'owner')`;
+    for (const [name, type, vendor, cost] of [["Tito's Handmade Vodka", "Vodka", "Demo Distributing", 14.5], ["Jameson Irish Whiskey", "Whiskey", "Demo Distributing", 19], ["Bud Light", "Bottle Beer", "Demo Beer Co", 1.1], ["Cabernet Sauvignon", "Wine - Red", "Demo Wine", 9]] as any[]) await db`insert into products(bar_id,type,name,vendor,cost) values (${bar.id}, ${type}, ${name}, ${vendor}, ${cost})`;
+  }
+  const s = rnd();
+  await db`insert into sessions(hash,user_id,expires) values (${sha(s)}, ${uid}, now()+interval '7 days')`;
+  const sec = APP_URL.startsWith("https") ? "; Secure" : "";
+  return J({ ok: true }, 200, { "Set-Cookie": `bt=${s}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${sec}` });
+}
 const REVIEW_EMAIL = (Bun.env.REVIEW_EMAIL || "").toLowerCase(), REVIEW_CODE = Bun.env.REVIEW_CODE || "";
 const legalPage = (title: string, body: string) => new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} - BarTally</title><style>body{font:16px/1.55 system-ui,sans-serif;max-width:720px;margin:0 auto;padding:24px 18px;color:#1c2733}h1{color:#1F3864}h2{color:#1F3864;margin-top:26px}a{color:#1B7F79}</style></head><body><h1>${title}</h1>${body}<p style="margin-top:30px;color:#5B6B7F;font-size:14px">BarTally is operated by JHB Enterprises LLC, San Mateo, California. Questions: <a href="mailto:${SUPPORT}">${SUPPORT}</a></p></body></html>`, { headers: { "Content-Type": "text/html; charset=utf-8" } });
 const AI_NEED = "AI reading is off. Allow it when BarTally asks, or turn it on in Setup.";
@@ -155,6 +168,7 @@ Bun.serve({
       if (p === "/api/auth/request" && req.method === "POST") {
         const email = clip((await req.json()).email, 254).toLowerCase();
         if (!okEmail(email)) return J({ error: "Enter a valid email address." }, 400);
+        if (REVIEW_EMAIL && REVIEW_CODE && email === REVIEW_EMAIL) return J({ ok: true });
         const n = await db`select count(*)::int c from logins where email=${email} and created>now()-interval '1 hour'`;
         if (n[0].c >= 5) return J({ error: "Too many requests. Try again in an hour." }, 429);
         const t = rnd();
@@ -187,22 +201,16 @@ Bun.serve({
         if (n[0].c >= 30) return J({ error: "Too many tries." }, 429);
         await db`insert into logins(hash,email,expires,used) values (${sha(rnd())}, ${"review:" + REVIEW_EMAIL}, now(), true)`;
         if (e !== REVIEW_EMAIL || c !== REVIEW_CODE) return J({ error: "That email or code is not right." }, 401);
-        await db`insert into users(email) values (${e}) on conflict do nothing`;
-        const uid = (await db`select id from users where email=${e}`)[0].id;
-        if (!(await barOf(uid))) {
-          const bar = (await db`insert into bars(name,locations) values ('Demo Tavern', ${JSON.stringify(["Front bar", "Back bar", "Storage"])}::jsonb) returning id`)[0];
-          await db`insert into members(bar_id,user_id,role) values (${bar.id}, ${uid}, 'owner')`;
-          for (const [name, type, vendor, cost] of [["Tito's Handmade Vodka", "Vodka", "Demo Distributing", 14.5], ["Jameson Irish Whiskey", "Whiskey", "Demo Distributing", 19], ["Bud Light", "Bottle Beer", "Demo Beer Co", 1.1], ["Cabernet Sauvignon", "Wine - Red", "Demo Wine", 9]] as any[]) await db`insert into products(bar_id,type,name,vendor,cost) values (${bar.id}, ${type}, ${name}, ${vendor}, ${cost})`;
-        }
-        const s = rnd();
-        await db`insert into sessions(hash,user_id,expires) values (${sha(s)}, ${uid}, now()+interval '7 days')`;
-        const sec = APP_URL.startsWith("https") ? "; Secure" : "";
-        return J({ ok: true }, 200, { "Set-Cookie": `bt=${s}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${sec}` });
+        return reviewLogin(e);
       }
       if (p === "/api/auth/code" && req.method === "POST") {
         const b = await req.json(), email = clip(b.email, 254).toLowerCase(), code = String(b.code || "").replace(/\D/g, "");
         const f = (codeFails.get(email) || []).filter((t) => Date.now() - t < 15 * 60 * 1000);
         if (f.length >= 6) return J({ error: "Too many wrong codes. Request a new one in 15 minutes." }, 429);
+        if (REVIEW_EMAIL && REVIEW_CODE && email === REVIEW_EMAIL) {
+          if (code === REVIEW_CODE.replace(/\D/g, "")) return reviewLogin(email);
+          f.push(Date.now()); codeFails.set(email, f); return J({ error: "That code is not right or has expired." }, 401);
+        }
         const r = await db`update logins set used=true where hash=${sha("code:" + email + ":" + code)} and used=false and expires>now() returning email`;
         if (!r.length) { f.push(Date.now()); codeFails.set(email, f); return J({ error: "That code is not right or has expired." }, 401); }
         await db`insert into users(email) values (${email}) on conflict do nothing`;

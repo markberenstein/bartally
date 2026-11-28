@@ -29,8 +29,8 @@
         '<p style="margin:0 0 6px"><b>What is sent:</b> only the photo you choose (order notes, invoice, POS report or shelf picture), the words you speak or type, and your product names and counts so the answer matches your list.</p>' +
         '<p style="margin:0 0 14px">Anthropic sends back what it read for you to review. It does not use your data to train its AI, and BarTally does not keep the photo. Nothing is sent unless you allow it. You can turn this off any time in Setup. <a href="/privacy" target="_blank" style="color:#1B7F79">Privacy policy</a></p>' +
         '<div id="btAiErr" style="color:#C0392B;font-size:14px;margin-bottom:8px"></div>' +
-        '<div style="display:flex;gap:10px;flex-wrap:wrap"><button id="btAiYes" style="flex:1;min-width:140px;padding:13px;border:0;border-radius:10px;background:#1B7F79;color:#fff;font-weight:700;font-size:16px">Allow</button>' +
-        '<button id="btAiNo" style="flex:1;min-width:140px;padding:13px;border:1px solid #C7D0DB;border-radius:10px;background:#fff;color:#1c2733;font-size:16px">Not now</button></div></div>';
+        '<button id="btAiYes" style="display:block;width:100%;padding:15px;border:0;border-radius:12px;background:#1B7F79;color:#fff;font-weight:700;font-size:17px;cursor:pointer">Allow AI reading</button>' +
+        '<div style="text-align:center;margin-top:10px"><button id="btAiNo" style="border:0;background:none;color:#5B6B7F;font-size:14px;text-decoration:underline;cursor:pointer;padding:6px">Not now</button></div></div>';
       document.body.appendChild(w);
       function end(v) { w.remove(); asking = null; done(v); }
       w.querySelector("#btAiNo").onclick = function () { end(false); };
@@ -52,4 +52,20 @@
     return r;
   };
   window.BTAi = { known: known, ask: ask, set: set };
+  // Ask once, right after sign-in / bar setup, so AI reading starts on for almost everyone.
+  // "Not now" is remembered on this device; the user is still asked again at the first scan.
+  var tries = 0;
+  function seen() { try { return localStorage.getItem("bt-ai-asked") === "1"; } catch (e) { return false; } }
+  function mark() { try { localStorage.setItem("bt-ai-asked", "1"); } catch (e) {} }
+  async function first() {
+    if (seen() || ok === true || tries++ > 150) return;
+    var r = null; try { r = await raw("/api/ai/consent", { credentials: "same-origin" }); } catch (e) {}
+    if (!r || r.status === 401) { setTimeout(first, 4000); return; }
+    if (!r.ok) return;
+    ok = !!(await r.json()).ok;
+    if (ok) return;
+    mark(); await ask();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { setTimeout(first, 1200); });
+  else setTimeout(first, 1200);
 })();
