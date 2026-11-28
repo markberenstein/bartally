@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "BarTally",
+    "slug": "bartally",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": { "image": "./assets/splash.png", "resizeMode": "contain", "backgroundColor": "#1F3864" },
+    "ios": {
+      "bundleIdentifier": "ai.nearune.bartally",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "BarTally uses the camera to read order notes, invoices, POS reports and to count bottles from a photo of your shelves.",
+        "NSPhotoLibraryUsageDescription": "BarTally reads photos you choose, such as order notes or shelf pictures.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "ai.nearune.bartally",
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#1F3864" },
+      "permissions": ["CAMERA"]
+    }
+  }
+}
