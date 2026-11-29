@@ -6,3 +6,9 @@ input.disp{width:100%;border:0;outline:0;font-family:inherit;font-size:38px;font
 
 /* phones: keep cards inside the screen */
 section.panel{box-sizing:border-box;max-width:100%;min-width:0;overflow-x:auto}
+
+/* keep the header and tab bar fixed: no page bounce, tabs only scroll sideways */
+html,body{overscroll-behavior:none}
+header.top,.tabs{flex-shrink:0}
+.tabs{overflow-y:hidden;overscroll-behavior:contain;touch-action:pan-x}
+main,.padpane{overscroll-behavior:contain}
