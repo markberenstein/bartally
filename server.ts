@@ -140,9 +140,11 @@ async function aiInvoice(bar: any, b: any) {
   o.lines = (Array.isArray(o.lines) ? o.lines : []).filter((l: any) => l && typeof l.qty === "number" && l.qty > 0).map((l: any) => ({ ...l, id: ids.has(l.id) ? l.id : null, unitCost: typeof l.unitCost === "number" ? l.unitCost : null })).slice(0, 150);
   return o;
 }
+const NOTE_PROMPT = "This is a handwritten reminder left by staff at a bar. Transcribe it exactly as written, keeping line breaks. Correct a word only when you are sure what was meant. Return only the text, with no quotes or comments. If nothing is readable, return nothing.";
 async function aiPos(bar: any, b: any) {
   const k = b.kind;
   if (k === "boot") return { ok: true };
+  if (k === "note") return { text: (await ai(bar.id, "note", [imgPart(b.image), { type: "text", text: NOTE_PROMPT }], 600)).trim() };
   const facts = JSON.stringify(b.facts || {}).slice(0, 60000);
   const sys = "You help a bar owner understand inventory numbers. Use only the facts given. Be brief, plain, friendly. Dollar amounts need two decimals. No markdown, no emoji.";
   if (k === "loss") return { text: await ai(bar.id, "loss", [{ type: "text", text: "Explain in a short paragraph or two where this bar is losing the most money and the most likely reasons (over-pouring, comps, waste, theft, miscounts, missing POS entries). End with two simple things to do this week.\n\nFacts:\n" + facts }], 900, sys) };

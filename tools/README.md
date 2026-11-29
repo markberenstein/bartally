@@ -10,3 +10,5 @@ Note: Justin's master app appends NOUNDO to /sync.js (inventory-master function)
 BarTally has the same code in public/app/sync.js (the /*noundo*/ and /*padundo*/ blocks). Keep it when rebuilding sync.js from Justin's APPJS.
 
 Justin's logo menu (JMENU in the inventory-master function) is kept in tools/justin-logo-menu.js. BarTally has its own menu in public/app/bt.js.
+
+Sticky reminders: tools/sticky.js is the shared copy. BarTally appends it to public/app/sync.js; Justin's master appends it (STICKY) to /sync.js with __MB__ replaced by the master address.
