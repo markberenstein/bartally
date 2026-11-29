@@ -118,7 +118,7 @@ export function socialRoutes(x: Ctx) {
         const b: any = await req.json();
         const c = await verifyApple(String(b.identityToken || ""), APPLE_BUNDLE);
         return J({ handoff: await handoff(await userFor("apple", String(c.sub), String(c.email || "").toLowerCase())) });
-      } catch (e: any) { return J({ error: e.message || "Apple sign-in failed." }, 401); }
+      } catch (e: any) { return J({ error: "Apple sign-in could not be confirmed. Please try again." }, 401); }
     }
     return null;
   };
