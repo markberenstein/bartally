@@ -8,3 +8,5 @@ Justin's apps are the leader. To refresh BarTally after a change:
 
 Note: Justin's master app appends NOUNDO to /sync.js (inventory-master function): hides the header Undo/Redo buttons and adds Undo/Redo to the Print Sheet keypad.
 BarTally has the same code in public/app/sync.js (the /*noundo*/ and /*padundo*/ blocks). Keep it when rebuilding sync.js from Justin's APPJS.
+
+Justin's logo menu (JMENU in the inventory-master function) is kept in tools/justin-logo-menu.js. BarTally has its own menu in public/app/bt.js.
