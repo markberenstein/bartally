@@ -255,11 +255,11 @@ try{if(S&&S.data&&q("header.top"))render()}catch(e){}
 /*padundo: Undo/Redo on the Print Sheet keypad*/
 ;(function(){var n=0;function init(){if(window.__padUndo)return;if(typeof padHTML!=="function"){if(n++<40)setTimeout(init,250);return}window.__padUndo=1;
 var st=document.createElement("style");st.textContent=".padundo{display:flex;gap:8px;margin:0 0 10px}.padundo button{flex:1;padding:10px 8px;border:1px solid #C7D0DB;border-radius:10px;background:#fff;color:#1F3864;font-size:15px;font-weight:600;cursor:pointer;touch-action:manipulation}.padundo button:active{background:#EEF1F5}";document.head.appendChild(st);
-var o=padHTML;padHTML=function(){return '<div class="padundo"><button type="button" data-pu="hUndo">↶ Undo</button><button type="button" data-pu="hRedo">↷ Redo</button></div>'+o.apply(this,arguments)};
+var o=padHTML;padHTML=function(){var act=typeof U!=="undefined"&&U&&U.pid!=null;return (act?'':'<div class="padundo"><button type="button" data-pu="hUndo">↶ Undo</button><button type="button" data-pu="hRedo">↷ Redo</button></div>')+o.apply(this,arguments)};
 function sync(){["hUndo","hRedo"].forEach(function(id){var h=document.getElementById(id);if(h)h.disabled=false})}
 document.addEventListener("click",function(e){var b=e.target&&e.target.closest&&e.target.closest("[data-pu]");if(!b)return;e.preventDefault();e.stopPropagation();var h=document.getElementById(b.getAttribute("data-pu"));if(h){if(typeof h.onclick==="function")h.onclick();else h.click()}},true);
 setInterval(sync,400);
-try{var p=document.getElementById("pad");if(p&&!p.querySelector(".padundo"))p.insertAdjacentHTML("afterbegin",'<div class="padundo"><button type="button" data-pu="hUndo">↶ Undo</button><button type="button" data-pu="hRedo">↷ Redo</button></div>');sync()}catch(e){}}init()})();
+try{var p=document.getElementById("pad");if(p&&!p.querySelector(".padundo")&&!(typeof U!=="undefined"&&U&&U.pid!=null))p.insertAdjacentHTML("afterbegin",'<div class="padundo"><button type="button" data-pu="hUndo">↶ Undo</button><button type="button" data-pu="hRedo">↷ Redo</button></div>');sync()}catch(e){}}init()})();
 /*sticky: Sticky reminders (Print Sheet keypad, logo menu, Summary board)*/
 ;(function(){var tries=0;function init(){if(window.__sticky)return;if(typeof cur!=="function"||typeof renderSummary!=="function"||typeof padHTML!=="function"||typeof save!=="function"||typeof render!=="function"){if(tries++<60)setTimeout(init,250);return}window.__sticky=1;
 var BT=!!window.__bt,MB="__MB__",slug=location.pathname.split("/")[1],who="";
