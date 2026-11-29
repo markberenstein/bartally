@@ -1,5 +1,6 @@
 import { SQL } from "bun";
 import { TYPES, STARTER } from "./starter";
+import { socialRoutes } from "./social";
 
 const PORT = Number(Bun.env.PORT || 3000);
 const APP_URL = (Bun.env.APP_URL || `http://localhost:${PORT}`).replace(/\/$/, "");
@@ -10,6 +11,10 @@ const db = new SQL(Bun.env.DATABASE_URL!);
 
 await db`create table if not exists users(id serial primary key, email text unique not null, created timestamptz not null default now())`;
 await db`alter table users add column if not exists ai_ok timestamptz`;
+await db`alter table users add column if not exists google_sub text`;
+await db`alter table users add column if not exists apple_sub text`;
+await db`create unique index if not exists users_google_sub on users(google_sub) where google_sub is not null`;
+await db`create unique index if not exists users_apple_sub on users(apple_sub) where apple_sub is not null`;
 await db`create table if not exists logins(hash text primary key, email text not null, expires timestamptz not null, used boolean not null default false, created timestamptz not null default now())`;
 await db`create table if not exists sessions(hash text primary key, user_id int not null references users(id), expires timestamptz not null)`;
 await db`create table if not exists bars(id serial primary key, name text not null, logo text, locations jsonb not null default '[]', created timestamptz not null default now())`;
@@ -159,12 +164,14 @@ async function aiPos(bar: any, b: any) {
 }
 const jsStr = (o: unknown) => JSON.stringify(o).replace(/</g, "\\u003c");
 const serveFile = async (name: string) => { const f = Bun.file(PUB + name); const ext = name.split(".").pop() || ""; return (await f.exists()) ? new Response(f, { headers: { "Content-Type": (MIME[ext] || "application/octet-stream") + "; charset=utf-8", "Cache-Control": "no-cache" } }) : new Response("Not found", { status: 404 }); };
+const social = socialRoutes({ db, sha, rnd, J, appUrl: APP_URL });
 Bun.serve({
   port: PORT, maxRequestBodySize: 8e6,
   async fetch(req) {
     const u = new URL(req.url), p = u.pathname;
     try {
       if (p === "/api/health") return J({ ok: true });
+      { const sr = await social(req, p, u); if (sr) return sr; }
       if (p === "/" || p === "/index.html") return new Response((await page.exists()) ? page : "BarTally", { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" } });
 
       if (p === "/api/auth/request" && req.method === "POST") {

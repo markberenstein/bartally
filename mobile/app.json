@@ -2,7 +2,7 @@
   "expo": {
     "name": "BarTally",
     "slug": "bartally",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -22,7 +22,8 @@
       "buildNumber": "1",
       "config": {
         "usesNonExemptEncryption": false
-      }
+      },
+      "usesAppleSignIn": true
     },
     "android": {
       "package": "ai.nearune.bartally",
@@ -47,6 +48,11 @@
         "projectId": "01bbaad9-4319-4047-8f34-398fe51f2d27"
       }
     },
-    "owner": "bearnone"
+    "owner": "bearnone",
+    "scheme": "bartally",
+    "plugins": [
+      "expo-apple-authentication",
+      "expo-web-browser"
+    ]
   }
 }
