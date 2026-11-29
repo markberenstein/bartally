@@ -82,7 +82,8 @@ function Shell() {
         sharedCookiesEnabled
         thirdPartyCookiesEnabled
         allowsBackForwardNavigationGestures
-        pullToRefreshEnabled
+        bounces={false}
+        overScrollMode="never"
         mediaPlaybackRequiresUserAction
         allowsInlineMediaPlayback
         setSupportMultipleWindows={false}
