@@ -20,6 +20,6 @@ Sticky reminders: tools/sticky.js is the shared copy. BarTally appends it to pub
   without a code change. To update sticky or phonefit, set STICKYJS = sticky.js + "\n" + phonefit-justin.js.
 
 ## wkinv (Justin's apps only)
-tools/wkinv-justin.js adds Weekly Inventory 1-3 columns to the Master Sheet (read-only, the Print Sheet
+tools/wkinv-justin.js adds Weekly Inventory 1-3 columns to the Master Sheet and its Excel backup sheet (read-only, the Print Sheet
 total for Week 1/2/3). Appended after phonefit in inventory-master's STICKYJS:
 STICKYJS = sticky.js + "\n" + phonefit-justin.js + "\n" + wkinv-justin.js
