@@ -23,3 +23,4 @@ Sticky reminders: tools/sticky.js is the shared copy. BarTally appends it to pub
 tools/wkinv-justin.js adds Weekly Inventory 1-3 columns to the Master Sheet and its Excel backup sheet (read-only, the Print Sheet
 total for Week 1/2/3). Appended after phonefit in inventory-master's STICKYJS:
 STICKYJS = sticky.js + "\n" + phonefit-justin.js + "\n" + wkinv-justin.js
+Also hides Week 4 from the Inventory period menu (shown only if a device is already on Week 4).
