@@ -386,3 +386,16 @@ try{new MutationObserver(go).observe(document.getElementById("app")||document.bo
 addEventListener("resize",go);addEventListener("orientationchange",function(){setTimeout(go,250)});
 try{mL.addEventListener("change",go);mP.addEventListener("change",go)}catch(e){}
 document.addEventListener("click",function(){setTimeout(go,0)},true);go()})();
+/*wkinv*/
+;(function(){var n=0;function init(){if(window.__wkinv)return;if(typeof renderMaster!=="function"||typeof cur!=="function"){if(n++<60)setTimeout(init,250);return}window.__wkinv=1;
+var W=[["wk1","Weekly Inventory 1","Week 1"],["wk2","Weekly Inventory 2","Week 2"],["wk3","Weekly Inventory 3","Week 3"]];
+function cnt(t,k,id){var c=(t.period||"end")===k?t.counts:((t.periods||{})[k]||{}).counts;c=c&&c[id];if(!c)return"";var a=Object.keys(c).map(function(x){return c[x]}).filter(function(v){return typeof v==="number"});if(!a.length)return"";var s=a.reduce(function(x,y){return x+y},0);return String(Math.round(s*100)/100)}
+function add(){var tb=document.querySelector("table.sheet.master");if(!tb||tb.querySelector(".wkinv"))return;var ths=[].slice.call(tb.querySelectorAll("thead tr:first-child th")),idx=-1;ths.forEach(function(h,i){if(idx<0&&/^Inventory Period End/.test(h.textContent.trim()))idx=i});if(idx<0)return;var t=cur();
+function ins(row,html){if(!row)return;var ref=row.children[idx];if(ref)ref.insertAdjacentHTML("beforebegin",html);else row.insertAdjacentHTML("beforeend",html)}
+ins(tb.querySelector("thead tr"),W.map(function(w){return '<th class="h-in wkinv" title="Total counted on the Print Sheet in '+w[2]+'">'+w[1]+'</th>'}).join(""));
+[].forEach.call(tb.querySelectorAll("tbody tr[data-id]"),function(tr){var id=tr.getAttribute("data-id");ins(tr,W.map(function(w){return '<td class="in wkinv"><input class="cellin lk" readonly tabindex="-1" value="'+cnt(t,w[0],id)+'"></td>'}).join(""))});
+[].forEach.call(tb.querySelectorAll("tfoot tr"),function(tr){ins(tr,'<td class="wkinv"></td><td class="wkinv"></td><td class="wkinv"></td>')})}
+var o=renderMaster;renderMaster=function(){var r=o.apply(this,arguments);try{add()}catch(e){}return r};
+if(typeof buildWorkbook==="function"){var ob=buildWorkbook;buildWorkbook=function(){var wb=ob.apply(this,arguments);try{var SS=window.InventoryApp&&InventoryApp.S;if(SS&&typeof XLSX!=="undefined")BUSINESSES.forEach(function(o){var nm=(o.short+" Master Sheet").slice(0,31),ws=wb.Sheets[nm],c=SS.data[o.id];if(!ws||!c)return;var ps=sortedProducts(c),rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:""}),ix=(rows[0]||[]).indexOf("Inventory Period End");if(ix<0)return;rows.forEach(function(r,i){var p=i?ps[i-1]:null,add=W.map(function(w){if(!i)return w[1];var v=p?cnt(c,w[0],p.id):"";return v===""?"":Number(v)});r.splice.apply(r,[ix,0].concat(add))});var nw=XLSX.utils.aoa_to_sheet(rows);nw["!cols"]=[{wch:14},{wch:38}].concat(rows[0].slice(2).map(function(){return {wch:14}}));wb.Sheets[nm]=nw})}catch(e){}return wb}}
+if(typeof perHTML==="function"){var oh=perHTML;perHTML=function(t){var h=oh.apply(this,arguments);try{if((t&&t.period||"end")!=="wk4")h=h.replace(/<option value="wk4"[^>]*>[^<]*<\/option>/,"")}catch(e){}return h}}
+try{add()}catch(e){}}init()})();
