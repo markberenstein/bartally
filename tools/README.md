@@ -12,3 +12,9 @@ BarTally has the same code in public/app/sync.js (the /*noundo*/ and /*padundo*/
 Justin's logo menu (JMENU in the inventory-master function) is kept in tools/justin-logo-menu.js. BarTally has its own menu in public/app/bt.js.
 
 Sticky reminders: tools/sticky.js is the shared copy. BarTally appends it to public/app/sync.js; Justin's master appends it (STICKY) to /sync.js with __MB__ replaced by the master address.
+
+## phonefit (Print Sheet on phones)
+- BarTally: appended to public/app/sync.js as /*phonefit*/ (copy in tools/phonefit.js).
+- Justin's apps: tools/phonefit-justin.js (same code, skips Slice). It is appended to the end of the
+  inventory-master STICKYJS variable, after sticky.js, so it ships in inventory-master's /sync.js
+  without a code change. To update sticky or phonefit, set STICKYJS = sticky.js + "\n" + phonefit-justin.js.
