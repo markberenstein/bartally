@@ -163,7 +163,18 @@ async function aiPos(bar: any, b: any) {
   return o;
 }
 const jsStr = (o: unknown) => JSON.stringify(o).replace(/</g, "\\u003c");
-const serveFile = async (name: string) => { const f = Bun.file(PUB + name); const ext = name.split(".").pop() || ""; return (await f.exists()) ? new Response(f, { headers: { "Content-Type": (MIME[ext] || "application/octet-stream") + "; charset=utf-8", "Cache-Control": "no-cache" } }) : new Response("Not found", { status: 404 }); };
+const gzc = new Map<string, Uint8Array>();
+const serveFile = async (name: string, req?: Request) => {
+  const f = Bun.file(PUB + name); if (!(await f.exists())) return new Response("Not found", { status: 404 });
+  const ext = name.split(".").pop() || "", et = '"' + f.size.toString(36) + "-" + Math.round(f.lastModified).toString(36) + '"';
+  const h: Record<string, string> = { "Content-Type": (MIME[ext] || "application/octet-stream") + "; charset=utf-8", "Cache-Control": "no-cache", ETag: et, Vary: "Accept-Encoding" };
+  if (req && req.headers.get("if-none-match") === et) return new Response(null, { status: 304, headers: h });
+  if (req && /gzip/.test(req.headers.get("accept-encoding") || "") && /^(js|css|svg|html|json)$/.test(ext)) {
+    let g = gzc.get(name + et); if (!g) { g = Bun.gzipSync(new Uint8Array(await f.arrayBuffer())); gzc.set(name + et, g); }
+    return new Response(g, { headers: { ...h, "Content-Encoding": "gzip" } });
+  }
+  return new Response(f, { headers: h });
+};
 const social = socialRoutes({ db, sha, rnd, J, appUrl: APP_URL });
 Bun.serve({
   port: PORT, maxRequestBodySize: 8e6,
@@ -172,6 +183,10 @@ Bun.serve({
     try {
       if (p === "/api/health") return J({ ok: true });
       { const sr = await social(req, p, u); if (sr) return sr; }
+      if ((p === "/" || p === "/index.html") && !u.search) {
+        const su = await me(req), sb = su && await barOf(su.id);
+        if (sb && (await db`select 1 from products where bar_id=${sb.id} limit 1`).length) return new Response(null, { status: 302, headers: { Location: "/app/", "Cache-Control": "no-store" } });
+      }
       if (p === "/" || p === "/index.html") return new Response((await page.exists()) ? page : "BarTally", { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" } });
 
       if (p === "/api/auth/request" && req.method === "POST") {
@@ -199,7 +214,7 @@ Bun.serve({
         return new Response(null, { status: 302, headers: { Location: "/", "Set-Cookie": `bt=${s}; Path=/; HttpOnly; SameSite=Lax; Max-Age=5184000${sec}` } });
       }
 
-      if (p === "/consent.js") return serveFile("consent.js");
+      if (p === "/consent.js") return serveFile("consent.js", req);
       if (p === "/privacy") return legalPage("Privacy Policy", PRIVACY);
       if (p === "/terms") return legalPage("Terms of Use", TERMS);
       if (p === "/support") return legalPage("Support", SUPPORTPG);
@@ -236,7 +251,7 @@ Bun.serve({
       if (p === "/app") return Response.redirect(APP_URL + "/app/", 302);
       if (p.startsWith("/app/")) {
         const rest = p.slice(5);
-        if (["app.js", "style.css", "sw.js", "icon.svg", "pos.js", "sync.js", "bt.js", "consent.js"].includes(rest)) return serveFile(rest);
+        if (["app.js", "style.css", "sw.js", "icon.svg", "pos.js", "sync.js", "bt.js", "consent.js"].includes(rest)) return serveFile(rest, req);
         const user = await me(req);
         if (!user) return rest === "" ? Response.redirect(APP_URL + "/", 302) : J({ error: "Sign in required" }, 401);
         const bar = await barOf(user.id);
