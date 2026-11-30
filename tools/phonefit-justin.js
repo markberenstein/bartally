@@ -1,5 +1,5 @@
 /*phonefit*/
-;(function(){if(window.__phoneFit||location.pathname.split("/")[1]==="slice")return;window.__phoneFit=1;
+;(function(){if(window.__phoneFit)return;window.__phoneFit=1;
 var LAND="(orientation:landscape) and (max-height:500px)";
 var st=document.createElement("style");st.id="phonefit";st.textContent=
 "@media(max-width:900px),"+LAND+"{.printwrap .padempty{margin:2px 0 4px!important;font-size:13px}.printwrap .padempty .bigicon{display:none}}"+
