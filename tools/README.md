@@ -24,3 +24,6 @@ tools/wkinv-justin.js adds Weekly Inventory 1-3 columns to the Master Sheet and 
 total for Week 1/2/3). Appended after phonefit in inventory-master's STICKYJS:
 STICKYJS = sticky.js + "\n" + phonefit-justin.js + "\n" + wkinv-justin.js
 Also hides Week 4 from the Inventory period menu (shown only if a device is already on Week 4).
+
+## mfit (Master Sheet on phones)
+tools/mfit.js: BarTally appends it to public/app/sync.js; Justin gets it at the end of STICKYJS (after wkinv).
