@@ -399,3 +399,15 @@ var o=renderMaster;renderMaster=function(){var r=o.apply(this,arguments);try{add
 if(typeof buildWorkbook==="function"){var ob=buildWorkbook;buildWorkbook=function(){var wb=ob.apply(this,arguments);try{var SS=window.InventoryApp&&InventoryApp.S;if(SS&&typeof XLSX!=="undefined")BUSINESSES.forEach(function(o){var nm=(o.short+" Master Sheet").slice(0,31),ws=wb.Sheets[nm],c=SS.data[o.id];if(!ws||!c)return;var ps=sortedProducts(c),rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:""}),ix=(rows[0]||[]).indexOf("Inventory Period End");if(ix<0)return;rows.forEach(function(r,i){var p=i?ps[i-1]:null,add=W.map(function(w){if(!i)return w[1];var v=p?cnt(c,w[0],p.id):"";return v===""?"":Number(v)});r.splice.apply(r,[ix,0].concat(add))});var nw=XLSX.utils.aoa_to_sheet(rows);nw["!cols"]=[{wch:14},{wch:38}].concat(rows[0].slice(2).map(function(){return {wch:14}}));wb.Sheets[nm]=nw})}catch(e){}return wb}}
 if(typeof perHTML==="function"){var oh=perHTML;perHTML=function(t){var h=oh.apply(this,arguments);try{if((t&&t.period||"end")!=="wk4")h=h.replace(/<option value="wk4"[^>]*>[^<]*<\/option>/,"")}catch(e){}return h}}
 try{add()}catch(e){}}init()})();
+/*mfit*/
+;(function(){if(window.__mFit)return;window.__mFit=1;
+var Q="(max-width:900px),(orientation:landscape) and (max-height:500px)";
+var st=document.createElement("style");st.textContent="@media "+Q+"{main.m-master{overflow-y:auto!important;-webkit-overflow-scrolling:touch}main.m-master .datestrip{flex-wrap:nowrap!important;overflow-x:auto}main.m-master .datestrip>*{flex:0 0 auto}main.m-master .sheetscroll{flex:none!important}}";document.head.appendChild(st);
+var mq=matchMedia(Q),raf=0,lastSS=null,wasOn=false;
+function fit(){raf=0;var m=document.querySelector("main.m-master"),ss=m&&m.querySelector(".sheetscroll");if(!ss){wasOn=false;return}if(!mq.matches){ss.style.removeProperty("height");ss.style.removeProperty("max-height");return}
+var off=ss.getBoundingClientRect().top-m.getBoundingClientRect().top+m.scrollTop,avail=m.clientHeight-off-8,full=avail<360,h=Math.max(200,full?m.clientHeight-8:avail)+"px";
+if(ss.style.height!==h){ss.style.setProperty("height",h,"important");ss.style.setProperty("max-height","none","important")}
+if(full&&!wasOn)m.scrollTop=m.scrollHeight;wasOn=true}
+function go(){if(!raf)raf=requestAnimationFrame(fit)}
+try{new MutationObserver(go).observe(document.getElementById("app")||document.body,{childList:true,subtree:true})}catch(e){}
+addEventListener("resize",go);addEventListener("orientationchange",function(){setTimeout(go,250)});try{mq.addEventListener("change",go)}catch(e){}go()})();
