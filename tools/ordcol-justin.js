@@ -1,0 +1,26 @@
+/*ordcol*/
+;(function(){var n=0;function init(){if(window.__ordcol||window.__bt)return;if(typeof renderReorder!=="function"||typeof totals!=="function"||typeof cur!=="function"||typeof save!=="function"){if(n++<60)setTimeout(init,250);return}window.__ordcol=1;
+var st=document.createElement("style");st.textContent="td.ordc{text-align:center}td.ordc input{width:24px;height:24px;accent-color:#1B7F79;cursor:pointer}th.ordh{min-width:64px}.ordmk{color:#1B7F79;font-weight:700}";document.head.appendChild(st);
+function prod(id){return cur().products.filter(function(p){return p.id===id})[0]}
+function cell(id){var p=prod(id);return '<td class="set ordc"><input type="checkbox" data-ord="'+id+'"'+(p&&p.order?" checked":"")+' aria-label="Order"></td>'}
+function addCol(sel,after){var tb=document.querySelector(sel);if(!tb||tb.querySelector("th.ordh"))return;var ths=[].slice.call(tb.querySelectorAll("thead tr:first-child th")),ix=-1;ths.forEach(function(h,i){if(ix<0&&h.textContent.trim().indexOf(after)===0)ix=i});if(ix<0)return;
+var ins=function(row,html){if(!row)return;var ref=row.children[ix];if(ref)ref.insertAdjacentHTML("afterend",html);else row.insertAdjacentHTML("beforeend",html)};
+ins(tb.querySelector("thead tr"),'<th class="h-set ordh" title="Check to put this item on the Reorder list">Order</th>');
+[].forEach.call(tb.querySelectorAll("tbody tr[data-id]"),function(tr){ins(tr,cell(tr.getAttribute("data-id")))});
+[].forEach.call(tb.querySelectorAll("tfoot tr"),function(tr){ins(tr,'<td></td>')})}
+var raf=0;function ensure(){raf=0;try{addCol("table.sheet.print","Total Count");addCol("table.sheet.master","Inventory Period End")}catch(e){}}
+function go(){if(!raf)raf=requestAnimationFrame(ensure)}
+try{new MutationObserver(go).observe(document.getElementById("app")||document.body,{childList:true,subtree:true})}catch(e){}
+document.addEventListener("change",function(e){var b=e.target;if(!b||!b.getAttribute||!b.hasAttribute("data-ord"))return;var p=prod(b.getAttribute("data-ord"));if(!p)return;if(b.checked)p.order=true;else delete p.order;save()},true);
+document.addEventListener("click",function(e){var b=e.target;if(b&&b.hasAttribute&&b.hasAttribute("data-ord"))e.stopPropagation()},true);
+var orr=renderReorder;renderReorder=function(){var t=cur(),ot=totals,extra={};totals=function(x){var r=ot.apply(this,arguments);try{if(x===t)x.products.forEach(function(p){if(!p.order)return;var hit=r.reorder.filter(function(i){return i.p===p})[0];if(hit){hit.ck=1;return}var h=totalFor(x,p.id);extra[p.id]=1;r.reorder.push({p:p,have:h==null?0:h,par:num(p.par),ck:1})})}catch(e){}return r};
+var res;try{res=orr.apply(this,arguments)}finally{totals=ot}
+try{fix(t,extra)}catch(e){}return res};
+function fix(t,extra){var m=document.getElementById("main");if(!m)return;var sub=m.querySelector(".pagehead .sub");if(sub)sub.textContent=sub.textContent.replace("items counted below their Par Level","items below Par Level or checked Order");
+var r=ot2(t),groups=t.vendors.map(function(o){return {v:o,items:r.filter(function(c){return c.p.vendor===o.code})}}).filter(function(g){return g.items.length}),nv=r.filter(function(c){return !t.vendors.some(function(v){return v.code===c.p.vendor})});if(nv.length)groups.push({v:{code:"",name:"No vendor assigned"},items:nv});
+var secs=[].slice.call(m.querySelectorAll("section.panel")).filter(function(s){return s.querySelector("table.mini")});
+secs.forEach(function(sec,gi){var g=groups[gi];if(!g)return;var rows=[].slice.call(sec.querySelectorAll("table.mini tr")).slice(1);rows.forEach(function(tr,i){var c=g.items[i];if(!c||!c.ck)return;var td=tr.children;td[0].insertAdjacentHTML("beforeend",' <span class="ordmk" title="Checked Order">&#10003;</span>');if(extra[c.p.id]){td[2].textContent=c.par==null?"":fmt(c.par);td[3].innerHTML='<b class="ordmk">Order</b>'}});
+var btn=sec.querySelector("[data-copy]");if(btn)btn.onclick=function(ev){ev.stopImmediatePropagation();var txt=g.v.name+" order - "+bizOf(t.id).name+"\n"+g.items.map(function(l){return l.p.name+": "+(extra[l.p.id]?"order":fmt(l.par-l.have))}).join("\n");(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(function(){toast("Order text copied")},function(){prompt("Copy this order text:",txt)})}})}
+function ot2(t){var r=totals(t).reorder.slice();t.products.forEach(function(p){if(!p.order)return;if(r.some(function(i){return i.p===p})){r.forEach(function(i){if(i.p===p)i.ck=1});return}var h=totalFor(t,p.id);r.push({p:p,have:h==null?0:h,par:num(p.par),ck:1})});return r}
+if(typeof buildWorkbook==="function"){var ob=buildWorkbook;buildWorkbook=function(){var wb=ob.apply(this,arguments);try{var SS=window.InventoryApp&&InventoryApp.S;if(SS&&typeof XLSX!=="undefined")BUSINESSES.forEach(function(o){var nm=(o.short+" Master Sheet").slice(0,31),ws=wb.Sheets[nm],c=SS.data[o.id];if(!ws||!c)return;var ps=sortedProducts(c),rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:""}),ix=(rows[0]||[]).indexOf("Inventory Period End");if(ix<0)return;rows.forEach(function(r,i){var p=i?ps[i-1]:null;r.splice(ix+1,0,i?(p&&p.order?"Yes":""):"Order")});var nw=XLSX.utils.aoa_to_sheet(rows);nw["!cols"]=[{wch:14},{wch:38}].concat(rows[0].slice(2).map(function(){return {wch:14}}));wb.Sheets[nm]=nw})}catch(e){}return wb}}
+ensure();try{if(typeof U!=="undefined"&&U.tab==="reorder")render()}catch(e){}}init()})();
