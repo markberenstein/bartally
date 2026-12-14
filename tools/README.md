@@ -27,3 +27,4 @@ Also hides Week 4 from the Inventory period menu (shown only if a device is alre
 
 ## mfit (Master Sheet on phones)
 tools/mfit.js: BarTally appends it to public/app/sync.js; Justin gets it at the end of STICKYJS (after wkinv).
+Justin copy: tools/mfit-justin.js (J=true: top of Master Sheet scrolls away at all screen sizes).
