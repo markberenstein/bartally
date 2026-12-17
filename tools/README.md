@@ -31,3 +31,4 @@ Justin copy: tools/mfit-justin.js (J=true: top of Master Sheet scrolls away at a
 
 ## ordcol (Justin only)
 tools/ordcol-justin.js: Order box after each location count on the Print Sheet (current period, per location) and after Weekly Inventory 1-3 and Inventory Period End on the Master Sheet (per period). Stored in t.ordx[period][productId][loc|all]. Current-period checks join the Reorder list; Order columns in the Excel backup. Appended after mfit in STICKYJS.
+pdfinv.js: Scan invoice accepts a multi-page PDF (pdf.js from jsdelivr). Same block for Justin apps (RPTJS) and BarTally (bt.js).
